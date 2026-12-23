@@ -22,4 +22,4 @@ The server client uses the request's Supabase session. RLS limits customer reads
 
 ## Runtime limits
 
-Dashboard and analytics currently use bounded result sets. They are correct for a hackathon demo dataset but should move to SQL aggregate functions before the ticket volume grows. Public creation needs persistent rate limiting before broad launch. RLS and migrations should be exercised against a dedicated test project before production data is used.
+Dashboard and analytics currently use bounded result sets. They are correct for a hackathon demo dataset but should move to SQL aggregate functions before the ticket volume grows. Ticket intake has a per-account hourly Postgres limit; add IP-based edge throttling before broad launch. RLS and migrations should be exercised against a dedicated test project before production data is used.

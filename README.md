@@ -65,7 +65,7 @@ For an isolated demo project, set `SUPABASE_SERVICE_ROLE_KEY` and a strong `DEMO
 
 ## Known limitations
 
-- Persistent rate limiting for public ticket creation is not yet wired to an external store; add a Supabase-backed limiter before opening the portal to high-volume public traffic.
+- Ticket creation has a persistent per-account hourly limit. Add IP-based edge throttling before opening the portal to high-volume public traffic.
 - Dashboard/analytics aggregate bounded result sets (up to 5,000 tickets in some views); replace with SQL aggregate RPCs for larger deployments.
 - No repeatable fictional 40–60 ticket seed script or automated browser integration test is included yet.
 - The app requires Supabase to persist tickets; with missing settings, public landing content remains available and data screens explain setup.
