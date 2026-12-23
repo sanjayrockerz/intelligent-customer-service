@@ -1,0 +1,5 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { currentUser } from "@/lib/supabase/server";
+const input=z.object({priority:z.enum(["P1","P2","P3","P4"]),reason:z.string().trim().min(5).max(500)});
+export async function POST(request:Request,{params}:{params:Promise<{id:string}>}){const {profile,supabase}=await currentUser();if(!profile||!supabase)return NextResponse.json({error:"Sign in required."},{status:401});if(profile.role!=="supervisor")return NextResponse.json({error:"Supervisor access required."},{status:403});const parsed=input.safeParse(await request.json().catch(()=>null));if(!parsed.success)return NextResponse.json({error:"Choose a priority and enter a reason of at least five characters."},{status:400});const {id}=await params;const {data,error}=await supabase.rpc("override_ticket_priority",{p_ticket:id,p_priority:parsed.data.priority,p_reason:parsed.data.reason});if(error)return NextResponse.json({error:"Priority override could not be saved."},{status:409});return NextResponse.json({ticket:data})}

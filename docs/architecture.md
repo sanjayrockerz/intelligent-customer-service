@@ -1,0 +1,25 @@
+# ResolveOS architecture
+
+## Request flow
+
+The customer portal requires a Supabase Auth customer account. `POST /api/tickets` validates subject and description, calculates category and priority on the server, then calls `create_ticket_intake`. That Postgres function validates the caller's role, locks eligible skilled agent rows, checks current active workload, inserts the ticket and first customer message, and appends creation/classification/priority/assignment events in one transaction.
+
+The server client uses the request's Supabase session. RLS limits customer reads to their own tickets, agents to assigned tickets, and supervisor access to all tickets. Internal notes are hidden from customers. Role changes are unavailable through the profile update grant. The service role key is used only by server routes that first check supervisor role, or by an isolated seed command.
+
+`add_ticket_message` writes the message and event atomically and records the first public agent response once. `transition_ticket` locks the ticket row, checks its version and role, validates the state transition and writes the new state/timestamp/event atomically.
+
+## Data model
+
+`profiles` maps Supabase Auth identities to customer, agent or supervisor. `agents` and `agent_skills` define routing eligibility and capacity. `tickets` stores classification and SLA fields. `ticket_messages` stores customer/agent messages and private notes. `ticket_events` is append-only and provides a durable operational timeline.
+
+## Authorization notes
+
+- Customer ticket inserts are constrained to their own user and start open/unassigned; normal app intake uses the transactional function.
+- Ticket detail, messages and events are protected by RLS. Internal message content and internal-note events are not selected for customers.
+- Agents can only access tickets assigned to their agent profile. Status/message writes also check that relationship in database functions.
+- Supervisor-only agent invitations verify the authenticated profile role before using the server-side service key.
+- A first supervisor must be promoted by a trusted project owner during setup.
+
+## Runtime limits
+
+Dashboard and analytics currently use bounded result sets. They are correct for a hackathon demo dataset but should move to SQL aggregate functions before the ticket volume grows. Public creation needs persistent rate limiting before broad launch. RLS and migrations should be exercised against a dedicated test project before production data is used.

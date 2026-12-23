@@ -1,0 +1,5 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { currentUser } from "@/lib/supabase/server";
+const input=z.object({agentId:z.string().uuid().nullable()});
+export async function POST(request:Request,{params}:{params:Promise<{id:string}>}){const {profile,supabase}=await currentUser();if(!profile||!supabase)return NextResponse.json({error:"Sign in required."},{status:401});if(profile.role!=="supervisor")return NextResponse.json({error:"Supervisor access required."},{status:403});const parsed=input.safeParse(await request.json().catch(()=>null));if(!parsed.success)return NextResponse.json({error:"Choose a valid agent."},{status:400});const {id}=await params;const {data,error}=await supabase.rpc("assign_ticket",{p_ticket:id,p_agent:parsed.data.agentId});if(error)return NextResponse.json({error:error.code==="42501"?"Supervisor access required.":"That agent is unavailable, at capacity, or does not have the required skill."},{status:error.code==="42501"?403:409});return NextResponse.json({ticket:data})}
