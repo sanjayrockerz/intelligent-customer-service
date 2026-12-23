@@ -19,6 +19,15 @@ const agentSeeds=[
 ].map(([name,skills],i)=>({id:aid(i+1),name,email:`demo-agent-${String(i+1).padStart(2,"0")}@resolveos.test`,skills:skills.split(",")}));
 const customerSeeds=Array.from({length:5},(_,i)=>({id:uid(i+1),name:["Alex Morgan","Jamie Lee","Sam Kumar","Riley Park","Casey Brooks"][i],email:`demo-customer-${String(i+1).padStart(2,"0")}@resolveos.test`}));
 const supervisorSeed={id:uid(20),name:"Jordan Taylor",email:"demo-supervisor@resolveos.test"};
+const ids=Array.from({length:50},(_,i)=>uid(100+i));
+if(process.argv.includes("--reset")){
+  if(process.env.DEMO_RESET_ALLOWED!=="true")throw new Error("Reset refused. Set DEMO_RESET_ALLOWED=true only for an isolated demo project.");
+  const events=await db.from("ticket_events").delete().in("ticket_id",ids);if(events.error)throw events.error;
+  const messages=await db.from("ticket_messages").delete().in("ticket_id",ids);if(messages.error)throw messages.error;
+  const tickets=await db.from("tickets").delete().in("id",ids);if(tickets.error)throw tickets.error;
+  console.log("Removed only ResolveOS demo ticket ids.");
+  process.exit(0);
+}
 const allUsers=[...agentSeeds,...customerSeeds,supervisorSeed];
 const existing=await db.auth.admin.listUsers({page:1,perPage:1000});
 if(existing.error)throw existing.error;
@@ -37,15 +46,6 @@ const samples={
  general:[["Question about your service","I would like to understand which plan would work for a small team."],["Share product feedback","I have a suggestion about how the help center could be clearer."],["Contact the right team","Could you point me to the right person to discuss this request?"],["Hours of support","What are your usual support hours during the weekend?"]],
 };
 const cats=["billing","technical","account","delivery","general"];
-const ids=Array.from({length:50},(_,i)=>uid(100+i));
-if(process.argv.includes("--reset")){
-  if(process.env.DEMO_RESET_ALLOWED!=="true")throw new Error("Reset refused. Set DEMO_RESET_ALLOWED=true only for an isolated demo project.");
-  const events=await db.from("ticket_events").delete().in("ticket_id",ids);if(events.error)throw events.error;
-  const messages=await db.from("ticket_messages").delete().in("ticket_id",ids);if(messages.error)throw messages.error;
-  const tickets=await db.from("tickets").delete().in("id",ids);if(tickets.error)throw tickets.error;
-  console.log("Removed only ResolveOS demo ticket ids.");
-  process.exit(0);
-}
 const sla={P1:[15,240],P2:[60,480],P3:[240,1440],P4:[1440,4320]};
 const ticketRows=[];
 for(let i=0;i<50;i++){

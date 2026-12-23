@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ChevronDown, CircleHelp, Headset, LayoutDashboard, LogOut, Menu, UsersRound, X } from "lucide-react";
+import { BarChart3, CircleHelp, Headset, LayoutDashboard, LogOut, Menu, UsersRound, X } from "lucide-react";
 import { useState } from "react";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 const nav=[{href:"/workspace",label:"Overview",Icon:LayoutDashboard},{href:"/workspace/tickets",label:"Tickets",Icon:Headset},{href:"/workspace/agents",label:"Agents",Icon:UsersRound},{href:"/workspace/analytics",label:"Analytics",Icon:BarChart3}];
