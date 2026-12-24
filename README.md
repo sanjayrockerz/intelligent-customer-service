@@ -17,15 +17,15 @@ ResolveOS is an explainable customer support operations workspace. It classifies
 
 Next.js App Router and TypeScript render the landing page and authenticated application. Route handlers validate JSON with Zod and use Supabase SSR sessions. The browser only receives the Supabase publishable/anon key. Role checks run on the server and RLS enforces ownership. Security-sensitive writes use Postgres functions for ticket intake, messages, first response and status transitions. Ticket events are append-only. See [docs/architecture.md](docs/architecture.md) and [docs/algorithms.md](docs/algorithms.md).
 
-The rule classifier is deterministic and explainable. No AI provider key or external model is used.
+The provider interface is in `src/lib/intelligence.ts`. The default local provider is deterministic and explainable, so classification, sentiment/urgency signals, and reply draft creation need no model key. A draft is inserted into the agent composer and is only sent after staff review. Knowledge matches expose the article title and matched terms as evidence.
 
 ## Local setup
 
-Requirements: Node 20.9 or later, npm, and a Supabase project.
+Requirements: Node 20.9 or later and npm. The public landing page and `POST /api/intelligence/preview` work without Supabase or an LLM key. Persisted tickets, authenticated work queues, staff drafting against the configured knowledge base, and analytics require the existing Supabase project.
 
 1. `npm install`
 2. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from a dedicated ResolveOS Supabase project.
-3. Apply `supabase/migrations/202612230001_resolveos_phase1.sql` with the Supabase CLI (`supabase db push`) or the SQL editor.
+3. Apply `supabase/migrations/202612230001_resolveos_phase1.sql` followed by `supabase/migrations/202612240001_resolveos_phase2.sql` with the Supabase CLI (`supabase db push`) or the SQL editor.
 4. `npm run dev`
 5. Open `http://localhost:3000`.
 
@@ -69,3 +69,5 @@ For an isolated demo project, set `SUPABASE_SERVICE_ROLE_KEY` and a strong `DEMO
 - Dashboard/analytics aggregate bounded result sets (up to 5,000 tickets in some views); replace with SQL aggregate RPCs for larger deployments.
 - No repeatable fictional 40–60 ticket seed script or automated browser integration test is included yet.
 - The app requires Supabase to persist tickets; with missing settings, public landing content remains available and data screens explain setup.
+- The default provider is a local rules implementation, not a hosted LLM. Knowledge retrieval is lexical and returns matched terms rather than semantic embeddings. Replace or supplement the provider behind `LanguageModelProvider` when a model service is approved and available.
+- SLA breach signals are calculated when a workspace view loads; there is no background worker or automatic assignment/escalation action yet.

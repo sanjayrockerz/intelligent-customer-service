@@ -2,6 +2,17 @@ export const categories = ["billing", "technical", "account", "delivery", "gener
 export type Category = (typeof categories)[number];
 export type Priority = "P1" | "P2" | "P3" | "P4";
 
+export type Sentiment = "positive" | "neutral" | "negative" | "distressed";
+export type Urgency = "low" | "normal" | "high" | "critical";
+export type ClassificationInput = { subject: string; description: string };
+export type ClassificationResult = ReturnType<typeof classify> & ReturnType<typeof analyzeSignals>;
+export type ReplyDraftInput = { subject: string; description: string; category: Category; evidence: Array<{ title: string; excerpt: string }> };
+export type ReplyDraftResult = { body: string; evidenceTitles: string[]; source: "rules" };
+export interface LanguageModelProvider {
+  classifyTicket(input: ClassificationInput): Promise<ClassificationResult>;
+  draftReply(input: ReplyDraftInput): Promise<ReplyDraftResult>;
+}
+
 const signals: Record<Exclude<Category, "general">, string[]> = {
   billing: ["refund", "charged", "payment", "invoice", "deducted", "duplicate charge", "double charge"],
   technical: ["crash", "error", "bug", "timeout", "not loading", "server", "failed", "failure"],
@@ -34,3 +45,34 @@ export function prioritize(text: string, category: Category) {
   const slas = { P1: [15, 240], P2: [60, 480], P3: [240, 1440], P4: [1440, 4320] } as const;
   return { priority, score, reasons, responseSlaMinutes: slas[priority][0], resolutionSlaMinutes: slas[priority][1] };
 }
+
+export function analyzeSignals(text: string) {
+  const value = text.toLowerCase();
+  const distress = /(?:desperate|panicking|panic|devastated|furious|angry|scared|cannot afford|can't afford|emergency|help me now)/.test(value);
+  const negative = /(?:frustrated|disappointed|upset|broken|terrible|unacceptable|still not|never worked|failed|wrong)/.test(value);
+  const positive = /(?:thank you|thanks|great|appreciate|happy|working now)/.test(value);
+  const explicitUrgency = /(?:urgent|immediately|asap|right away|today|critical|outage|everyone|all customers)/.test(value);
+  const sentiment: Sentiment = distress ? "distressed" : negative ? "negative" : positive ? "positive" : "neutral";
+  const urgency: Urgency = /(?:outage|everyone|all customers|system wide|entire team)/.test(value) ? "critical" : distress || explicitUrgency ? "high" : negative ? "normal" : "low";
+  const sentimentReasons = [distress && "distress language", negative && "negative experience language", positive && "positive language"].filter(Boolean) as string[];
+  const urgencyReasons = [urgency === "critical" && "broad impact language", distress && "distress language", explicitUrgency && "explicit time pressure"].filter(Boolean) as string[];
+  return { sentiment, sentimentReasons, urgency, urgencyReasons };
+}
+
+export const localLanguageModel: LanguageModelProvider = {
+  async classifyTicket(input) {
+    const text = `${input.subject} ${input.description}`;
+    return { ...classify(text), ...analyzeSignals(text) };
+  },
+  async draftReply(input) {
+    const evidenceTitles = input.evidence.map((item) => item.title);
+    const context = input.evidence.length
+      ? `I found a relevant help article, “${evidenceTitles[0]}.” ${input.evidence[0].excerpt}`
+      : "I’m reviewing the details and will follow up with the next steps shortly.";
+    return {
+      body: `Hi,\n\nThanks for contacting us about “${input.subject}.” I understand this is important. ${context}\n\nIf this doesn’t resolve the issue, please reply with any additional details and we’ll continue helping.\n\nBest,\nSupport`,
+      evidenceTitles,
+      source: "rules",
+    };
+  },
+};

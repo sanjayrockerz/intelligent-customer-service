@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { classify, prioritize } from "@/lib/intelligence";
+import { localLanguageModel, prioritize } from "@/lib/intelligence";
 import { currentUser } from "@/lib/supabase/server";
 import { ticketInput } from "@/lib/validation";
 
@@ -27,13 +27,15 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Check the subject and description and try again.", fields: parsed.error.flatten().fieldErrors }, { status: 400 });
   const { subject, description } = parsed.data;
   const text = `${subject} ${description}`;
-  const classification = classify(text);
+  const classification = await localLanguageModel.classifyTicket({ subject, description });
   const priority = prioritize(text, classification.category);
-  const { data, error } = await supabase.rpc("create_ticket_intake", {
+  const { data, error } = await supabase.rpc("create_ticket_intake_phase2", {
     p_subject: subject, p_description: description, p_category: classification.category, p_priority: priority.priority,
     p_classification: classification.explanation, p_signals: classification.matchedSignals, p_confidence: classification.confidence,
     p_score: priority.score, p_priority_explanation: priority.reasons.join("; "), p_response_minutes: priority.responseSlaMinutes,
     p_resolution_minutes: priority.resolutionSlaMinutes,
+    p_sentiment: classification.sentiment, p_sentiment_reasons: classification.sentimentReasons,
+    p_urgency: classification.urgency, p_urgency_reasons: classification.urgencyReasons,
   });
   if (error) return NextResponse.json({ error: error.code === "42501" ? "Customer access is required." : error.code === "P0001" ? "You have submitted several requests recently. Please try again later." : "We could not save your request. Please try again." }, { status: error.code === "42501" ? 403 : error.code === "P0001" ? 429 : 500 });
   return NextResponse.json({ ticket: data }, { status: 201 });
