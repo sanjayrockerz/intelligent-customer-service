@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./extras.css";
+import "./phase3.css";
 
 export const metadata: Metadata = {
   title: "ResolveOS — Intelligent customer service operations",

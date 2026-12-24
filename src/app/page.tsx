@@ -1,8 +1,8 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useState } from "react";
-import { classify, prioritize } from "@/lib/intelligence";
+import { classify, prioritize, analyzeSignals } from "@/lib/intelligence";
 
 const examples = [
   { label: "Duplicate payment", subject: "My payment was deducted twice. I need a refund urgently.", name: "Payment deducted twice", initials: "JM" },
@@ -15,6 +15,8 @@ export default function Home() {
   const sample = examples[selected];
   const result = classify(sample.subject);
   const priority = prioritize(sample.subject, result.category);
+  const signals = analyzeSignals(sample.subject);
+  const channel = ["EMAIL", "WHATSAPP", "WEB"][selected];
   return <main>
     <nav className="nav wrap">
       <Link className="brand" href="/" aria-label="ResolveOS home"><span className="brand-mark">r<span>.</span></span><span>resolve<span className="brand-os">os</span></span></Link>
@@ -33,13 +35,13 @@ export default function Home() {
       <div className="preview-wrap">
         <div className="preview-orbit orbit-one"/><div className="preview-orbit orbit-two"/>
         <div className="ticket-preview">
-          <div className="preview-top"><span className="tiny-label"><span className="live-dot"/> LIVE INTAKE PREVIEW</span><span className="more">···</span></div>
+          <div className="preview-top"><span className="tiny-label"><span className="live-dot"/> LOCAL SCENARIO · <b>{channel}</b></span><span className="more">···</span></div>
           <div className="sample-tabs" role="tablist" aria-label="Sample requests">{examples.map((item, i) => <button key={item.label} role="tab" aria-selected={selected === i} className={selected === i ? "sample-tab active" : "sample-tab"} onClick={() => setSelected(i)}>{item.label}</button>)}</div>
           <div className="incoming-card"><div className="incoming-meta"><span>INCOMING REQUEST</span><span className="inbox-dot"/></div><div className="quote">“{sample.subject}”</div><div className="customer-line"><div className="customer-avatar">{sample.initials}</div><div><b>{sample.name}</b><small>Customer portal · just now</small></div><span className="new-tag">NEW</span></div></div>
           <div className="flow-line"><span/><span/><span/></div>
           <div className="decision-row"><div className="decision-icon green-icon">⌘</div><div className="decision-copy"><small>CLASSIFIED AS</small><b>{result.category[0].toUpperCase()+result.category.slice(1)}</b><span>{result.matchedSignals.slice(0,3).join(" · ") || "General request"}</span></div><span className="confidence">{Math.round(result.confidence*100)}%<small>rule confidence</small></span></div>
           <div className="decision-row"><div className="decision-icon amber-icon">↗</div><div className="decision-copy"><small>PRIORITY</small><b className="priority">{priority.priority} <span>{priority.priority === "P1" ? "Critical" : priority.priority === "P2" ? "High" : priority.priority === "P3" ? "Normal" : "Low"}</span></b><span>{priority.reasons[0]}</span></div><span className="sla">SLA<br/><b>{priority.responseSlaMinutes < 60 ? `${priority.responseSlaMinutes} min` : `${priority.responseSlaMinutes/60} hr`}</b></span></div>
-          <div className="assignment"><div className="assigned-avatar">B</div><div><small>ROUTED TO</small><b>{result.category === "general" ? "Available support" : `${result.category[0].toUpperCase()+result.category.slice(1)} team`}</b></div><span className="assignment-check">✓</span></div>
+          <div className="decision-row"><div className="decision-icon green-icon">!</div><div className="decision-copy"><small>SENTIMENT · URGENCY</small><b>{signals.sentiment} · {signals.urgency}</b><span>{signals.urgencyReasons[0] ?? "No explicit urgency"}</span></div></div><div className="assignment"><div className="assigned-avatar">B</div><div><small>ROUTED TO</small><b>{result.category === "general" ? "Available support" : `${result.category[0].toUpperCase()+result.category.slice(1)} team`}</b></div><span className="assignment-check">✓</span></div>
           <div className="preview-footer"><span><i/> Rules engine active</span><span>Explainable by design</span></div>
         </div>
         <div className="float-note"><span className="float-check">✓</span><div><b>Right person, sooner.</b><small>Skills matched · capacity checked</small></div></div>

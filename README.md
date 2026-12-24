@@ -11,6 +11,10 @@ ResolveOS is an explainable customer support operations workspace. It classifies
 - `/workspace` — live operations overview
 - `/workspace/tickets` and `/workspace/tickets/[id]` — filtered queue and lifecycle actions
 - `/workspace/agents` — team directory; supervisor can invite and manage agents
+- `/workspace/channels` — local inbound simulator and channel connection status
+- `/workspace/automation` — bounded workflow runs and manual SLA evaluation
+- `/workspace/forecasts` — organization-scoped synthetic demo forecasts
+- `/workspace/settings` — organization and local demo membership summary
 - `/workspace/analytics` — operational metrics and SLA compliance
 
 ## Architecture
@@ -21,13 +25,14 @@ The provider interface is in `src/lib/intelligence.ts`. The default local provid
 
 ## Local setup
 
-Requirements: Node 20.9 or later and npm. The public landing page and `POST /api/intelligence/preview` work without Supabase or an LLM key. Persisted tickets, authenticated work queues, staff drafting against the configured knowledge base, and analytics require the existing Supabase project.
+Requirements: Node 20.9 or later and npm. The public landing page and `POST /api/intelligence/preview` work without Supabase or an LLM key. The local Phase 3 demo at `/workspace/channels` runs in-process fictional organizations, inbound messages, workflows, SLA evaluation, approved replies and forecasts. It resets on server restart and is never enabled in production. Persisted Phase 1/2 tickets and live multitenant operations still require the existing Supabase project and the staged tenant migration cutover.
 
 1. `npm install`
-2. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from a dedicated ResolveOS Supabase project.
-3. Apply `supabase/migrations/202612230001_resolveos_phase1.sql` followed by `supabase/migrations/202612240001_resolveos_phase2.sql` with the Supabase CLI (`supabase db push`) or the SQL editor.
-4. `npm run dev`
-5. Open `http://localhost:3000`.
+2. Copy `.env.example` to `.env.local` (all credentials may remain blank for local simulation).
+3. `npm run dev`
+4. Open `http://localhost:3000/workspace/channels`, select an organization, and simulate an inbound message.
+
+To use the existing authenticated Phase 1/2 workspace, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for a dedicated project and apply migrations `202612230001_resolveos_phase1.sql`, `202612240001_resolveos_phase2.sql`, then `202612250001_resolveos_phase3_tenants.sql`. The last migration is a staged nullable tenant foundation. It is not the final existing-data backfill or legacy RLS cutover; follow [docs/tenant-isolation.md](docs/tenant-isolation.md) before using multiple organizations with existing data.
 
 The migration creates schema, RLS policies, auth profile creation, transactional intake/routing, message and transition functions. Supabase Auth email/password must be enabled. New signups default to the customer role. To create the first supervisor, change a profile role using the Supabase SQL editor as project owner; regular users cannot change their own roles.
 
@@ -39,6 +44,9 @@ The migration creates schema, RLS policies, auth profile creation, transactional
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Publishable/anon key, protected by RLS | Yes |
 | `SUPABASE_SERVICE_ROLE_KEY` | Agent invitations and demo seed only | **No** |
 | `DEMO_ACCOUNT_PASSWORD` | Seed-only password for isolated demo accounts | **No** |
+| `RESOLVEOS_DEMO_MODE` | Set `true` to document intent; simulation only runs when `NODE_ENV` is not production | No |
+| `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_FROM_ADDRESS` | Optional Resend server configuration | **No** |
+| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | Optional WhatsApp Cloud API server configuration | **No** |
 
 The service role key must only exist in local server environment or Vercel server environment variables. Never prefix it with `NEXT_PUBLIC_`.
 
@@ -67,7 +75,12 @@ For an isolated demo project, set `SUPABASE_SERVICE_ROLE_KEY` and a strong `DEMO
 
 - Ticket creation has a persistent per-account hourly limit. Add IP-based edge throttling before opening the portal to high-volume public traffic.
 - Dashboard/analytics aggregate bounded result sets (up to 5,000 tickets in some views); replace with SQL aggregate RPCs for larger deployments.
-- No repeatable fictional 40–60 ticket seed script or automated browser integration test is included yet.
-- The app requires Supabase to persist tickets; with missing settings, public landing content remains available and data screens explain setup.
+- Local Phase 3 seed scenarios and 45 synthetic tickets reset with the development process; they are not durable demo data.
+- Phase 3 local organization, workflow, channel and outbox state is in process memory, is lost on restart, and cannot guarantee exactly-once delivery across instances.
+- The Phase 3 tenant migration creates membership and tenant tables and scoped policies for new resources, but leaves existing ticket organization IDs nullable pending a reviewed backfill and a separate RLS/SECURITY DEFINER cutover. Do not treat legacy Supabase routes as tenant safe yet.
+- No scheduler is configured. SLA evaluation and delivery processing are manual local actions only.
+- Live email/WhatsApp connections are optional and not verified here. Their webhook routes require registered channel mappings and credentials; no hosted webhook or delivery has been exercised.
 - The default provider is a local rules implementation, not a hosted LLM. Knowledge retrieval is lexical and returns matched terms rather than semantic embeddings. Replace or supplement the provider behind `LanguageModelProvider` when a model service is approved and available.
-- SLA breach signals are calculated when a workspace view loads; there is no background worker or automatic assignment/escalation action yet.
+- Forecasts use synthetic seed history in local mode. They are not customer demand or real accuracy measurements.
+
+Phase 3 module details and walkthroughs: [channel integrations](docs/channel-integrations.md), [tenant isolation](docs/tenant-isolation.md), [workflow orchestration](docs/workflow-orchestration.md), [forecasting](docs/forecasting.md), [observability](docs/observability.md), and [demo guide](docs/demo-guide.md).

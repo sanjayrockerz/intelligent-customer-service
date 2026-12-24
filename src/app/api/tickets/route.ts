@@ -2,10 +2,20 @@ import { NextResponse } from "next/server";
 import { localLanguageModel, prioritize } from "@/lib/intelligence";
 import { currentUser } from "@/lib/supabase/server";
 import { ticketInput } from "@/lib/validation";
+import { demoContext } from "@/lib/demo/session";
+import { demoEnabled, demoState } from "@/lib/demo/store";
+import { tenantTicketRepository } from "@/lib/demo/session";
 
 export async function GET(request: Request) {
   const { supabase, profile } = await currentUser();
-  if (!supabase || !profile) return NextResponse.json({ error: "Sign in to view tickets." }, { status: 401 });
+  if (!supabase || !profile) {
+    const context = await demoContext();
+    if (!demoEnabled() || !context) return NextResponse.json({ error: "Sign in to view tickets." }, { status: 401 });
+    const url = new URL(request.url); const page = Math.max(1, Number(url.searchParams.get("page") || 1)); const status = url.searchParams.get("status"); const query = (url.searchParams.get("q") ?? "").toLowerCase(); const state = demoState();
+    const { tickets: scoped, total } = await tenantTicketRepository().listForOrganization(context.organizationId, { status: status ?? undefined, query: query ?? undefined, offset: (page-1)*25, limit: 25 });
+    const tickets = scoped.map((ticket) => ({ id: ticket.id, public_reference: ticket.reference, subject: ticket.subject, category: ticket.category, priority: ticket.priority, status: ticket.status, created_at: ticket.createdAt, assigned_agent_id: ticket.agentId, agents: state.agents[context.organizationId].find((agent) => agent.id === ticket.agentId) ? { display_name: state.agents[context.organizationId].find((agent) => agent.id === ticket.agentId)!.name } : null }));
+    return NextResponse.json({ tickets, total, page, pageSize: 25, mode: "local demo" });
+  }
   const url = new URL(request.url);
   const page = Math.max(1, Number(url.searchParams.get("page") || 1));
   const status = url.searchParams.get("status");

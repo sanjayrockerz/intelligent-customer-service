@@ -23,3 +23,9 @@ The server client uses the request's Supabase session. RLS limits customer reads
 ## Runtime limits
 
 Dashboard and analytics currently use bounded result sets. They are correct for a hackathon demo dataset but should move to SQL aggregate functions before the ticket volume grows. Ticket intake has a per-account hourly Postgres limit; add IP-based edge throttling before broad launch. RLS and migrations should be exercised against a dedicated test project before production data is used.
+
+## Phase 3 boundaries
+
+Phase 3 adds modular channel contracts, signed webhook adapters, an explicit local simulator, a bounded ticket workflow, forecasting, and manual SLA/outbox actions. Local demo state is process memory and uses a signed development-only organization session. It is isolated from Supabase-authenticated records and disabled whenever `NODE_ENV=production`.
+
+The versioned tenant migration adds nullable organization ownership to legacy data. It deliberately does not guess an owner or claim a finished cutover. Existing authenticated Phase 1/2 routes and SECURITY DEFINER functions still need a reviewed data backfill, active organization claim mechanism, tenant-aware service changes, and policy replacement before multi-tenant production use. The new outbox/workflow tables are prepared for a future durable repository; the local worker is not a scheduler.

@@ -19,3 +19,7 @@ Persistent queue ordering uses indexed Postgres fields and paginated queries. A 
 ## Analytics
 
 First response is first public agent reply minus ticket creation. Resolution is resolution timestamp minus ticket creation. SLA compliance is on-time resolved tickets divided by resolved tickets with a resolution deadline. Internal notes do not count as responses. Customer satisfaction is not measured because there is no feedback data.
+
+## Phase 3 local routing and forecasting
+
+The local multichannel router filters agents by active availability and exact category skill, then sorts by active tickets/capacity and stable agent ID. For A configured agents this is O(A log A); the demo roster is intentionally small. The hosted Phase 1 RPC continues to lock and count candidates transactionally and is the authority after tenant cutover. Daily forecasting zero-fills dates and uses either a 7-day moving average or the mean for matching weekdays from up to four prior weeks. Holdout evaluation is chronological; each prediction uses only dates before the held-out date.
